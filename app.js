@@ -3,9 +3,12 @@ import { MODULOS, NIVEIS, DICAS_DO_DIA, ITENS } from './data.js';
 
 // Configuração do Supabase (Nuvem em Alta Disponibilidade)
 const SUPABASE_CONFIG = {
-  url: 'https://ipsdzbkhgxtnpkwvijeq.supabase.co',
-  anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlwc2R6YmtoZ3h0bnBrd3ZpamVxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0NjI2MzIsImV4cCI6MjExMTAzODYzMn0.8AjBwC0XllDXHx0WYgAbsS77vGKfU7MYKijW_qp5AlI'
+  url: 'https://lsqcwfwccaynowirccly.supabase.co',
+  anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxzcWN3ZndjY2F5bm93aXJjY2x5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNjYyMjcsImV4cCI6MjExMTc0MjIyN30.f7TCqcY6LIsE44rFG1PH89uHiynqgfeF-3KK4Di8uXk'
 };
+
+// Link do checkout da Cakto (compra do acesso ao app)
+const CHECKOUT_URL = 'https://pay.cakto.com.br/b6xziyd_1400146';
 
 class JardimApp {
   constructor() {
@@ -25,6 +28,7 @@ class JardimApp {
     this.currentUserSession = null;
     this.authMode = 'login'; // 'login' ou 'signup'
     this.supabase = null;
+    this.pendingPasswordRecovery = false;
 
     this.dom = {
       content: document.getElementById('main-content'),
@@ -144,6 +148,14 @@ class JardimApp {
             this.currentUser = session?.user || null;
             this.updateUserAuthUI();
 
+            if (event === 'PASSWORD_RECOVERY') {
+              this.closeAuthModal(true);
+              this.pendingPasswordRecovery = true;
+              this.switchTab('nivel');
+              this.showToast('Defina sua nova senha abaixo.');
+              return;
+            }
+
             if (event === 'SIGNED_IN') {
               this.closeAuthModal(true);
               const displayName = this.getUserDisplayName();
@@ -151,6 +163,8 @@ class JardimApp {
               await this.syncCloudData();
               if (this.currentTab === 'meujardim') {
                 this.renderMeuJardim();
+              } else if (this.currentTab === 'nivel' && !this.activeItem && !this.currentModule) {
+                this.renderNivel();
               }
             } else if (event === 'SIGNED_OUT') {
               this.updateUserAuthUI();
@@ -170,6 +184,24 @@ class JardimApp {
       }
     };
     setup();
+
+    // Erros de retorno do login social (ex.: e-mail sem compra quando o cadastro está fechado)
+    try {
+      const raw = (window.location.hash || '').replace(/^#/, '') + '&' + (window.location.search || '').replace(/^\?/, '');
+      const params = new URLSearchParams(raw);
+      const errDesc = params.get('error_description');
+      if (errDesc) {
+        setTimeout(() => {
+          this.openAuthModal('login');
+          if (/signup|sign up|not allowed/i.test(errDesc)) {
+            this.showAuthAlert('Este e-mail ainda não tem acesso. Compre o Jardim Perene para liberar sua conta.', 'info');
+          } else {
+            this.showAuthAlert(decodeURIComponent(errDesc.replace(/\+/g, ' ')), 'error');
+          }
+        }, 300);
+        history.replaceState(null, '', window.location.pathname);
+      }
+    } catch (_) {}
 
     // Abre imediatamente a tela de login se não houver usuário autenticado
     setTimeout(() => {
@@ -233,7 +265,8 @@ class JardimApp {
   }
 
   openAuthModal(mode = 'login') {
-    this.authMode = mode;
+    // Cadastro público desativado: acesso somente para compradores (via Cakto)
+    this.authMode = 'login';
     this.hideAuthAlert();
     this.updateAuthModalTabs();
     if (this.dom.authModalOverlay) {
@@ -278,7 +311,7 @@ class JardimApp {
     if (this.dom.authModalSubtitle) {
       this.dom.authModalSubtitle.style.display = 'block';
       this.dom.authModalSubtitle.textContent = isLogin 
-        ? 'Entre em sua conta' 
+        ? 'Use o e-mail da compra e a senha que enviamos para você' 
         : 'Crie sua conta para salvar suas plantas e preferências.';
     }
     if (this.dom.groupAuthName) {
@@ -297,10 +330,10 @@ class JardimApp {
       this.dom.btnAuthSubmitText.textContent = isLogin ? 'Entrar' : 'Cadastrar';
     }
     if (this.dom.labelAuthSwitchPrompt) {
-      this.dom.labelAuthSwitchPrompt.textContent = isLogin ? 'Não tem uma conta?' : 'Já tem uma conta?';
+      this.dom.labelAuthSwitchPrompt.textContent = 'Ainda não tem acesso?';
     }
     if (this.dom.btnToggleAuthMode) {
-      this.dom.btnToggleAuthMode.textContent = isLogin ? 'Cadastre-se' : 'Entrar';
+      this.dom.btnToggleAuthMode.textContent = 'Comprar acesso';
     }
     this.hideAuthAlert();
     this.refreshIcons();
@@ -338,7 +371,9 @@ class JardimApp {
         }
       });
       if (error) {
-        if (error.message && error.message.toLowerCase().includes('not enabled')) {
+        if (error.message && /signup|sign up/i.test(error.message)) {
+          this.showAuthAlert('Este e-mail ainda não tem acesso. Compre o Jardim Perene para liberar sua conta.', 'info');
+        } else if (error.message && error.message.toLowerCase().includes('not enabled')) {
           this.showAuthAlert('O login com Google está sendo configurado. Use seu E-mail e Senha para entrar!', 'info');
         } else {
           this.showAuthAlert(error.message, 'error');
@@ -384,7 +419,9 @@ class JardimApp {
         const { data, error } = await this.supabase.auth.signInWithPassword({ email, password });
         if (error) {
           if (error.message.includes('Invalid login credentials')) {
-            this.showAuthAlert('E-mail ou senha incorretos. Verifique suas credenciais.', 'error');
+            this.showAuthAlert('E-mail ou senha incorretos. Use o e-mail da compra e a senha enviada no e-mail de acesso.', 'error');
+          } else if (/banned/i.test(error.message)) {
+            this.showAuthAlert('Seu acesso está suspenso. Fale com o suporte.', 'error');
           } else if (error.message.includes('Email not confirmed')) {
             this.showAuthAlert('E-mail não confirmado. Verifique sua caixa de entrada para ativar a conta.', 'info');
           } else {
@@ -680,14 +717,13 @@ class JardimApp {
       this.dom.tabAuthLogin.addEventListener('click', () => this.openAuthModal('login'));
     }
     if (this.dom.tabAuthSignup) {
-      this.dom.tabAuthSignup.addEventListener('click', () => this.openAuthModal('signup'));
+      this.dom.tabAuthSignup.addEventListener('click', () => window.open(CHECKOUT_URL, '_blank', 'noopener'));
     }
 
     // Alternar modo de autenticação no footer do Figma ("Don't have an account? Signup")
     if (this.dom.btnToggleAuthMode) {
       this.dom.btnToggleAuthMode.addEventListener('click', () => {
-        const nextMode = this.authMode === 'login' ? 'signup' : 'login';
-        this.openAuthModal(nextMode);
+        window.open(CHECKOUT_URL, '_blank', 'noopener');
       });
     }
 
@@ -1453,8 +1489,116 @@ class JardimApp {
   // ==========================================
   // TELA 6: NÍVEL (CONFIGURAÇÃO DO PERFIL)
   // ==========================================
+  renderAccountCardHtml() {
+    if (!this.currentUser) return '';
+    const email = this.currentUser.email || '';
+    const name = this.getUserDisplayName();
+    return `
+      <section class="account-card" id="account-card">
+        <div class="account-card-head">
+          <div class="account-avatar">${this.getUserInitials()}</div>
+          <div class="account-info">
+            <h3>Minha conta</h3>
+            <span class="account-name">${name}</span>
+            <span class="account-email">${email}</span>
+          </div>
+        </div>
+
+        <button type="button" class="account-toggle-pwd" id="btn-open-change-pwd" aria-expanded="false" aria-controls="change-pwd-form">
+          <i data-lucide="key-round"></i>
+          <span>Alterar senha</span>
+          <i data-lucide="chevron-down" class="account-chevron"></i>
+        </button>
+
+        <form id="change-pwd-form" class="change-pwd-form" novalidate hidden>
+          <label for="input-new-pwd">Nova senha</label>
+          <input type="password" id="input-new-pwd" minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres" required />
+          <label for="input-new-pwd-confirm">Confirme a nova senha</label>
+          <input type="password" id="input-new-pwd-confirm" minlength="6" autocomplete="new-password" placeholder="Repita a nova senha" required />
+          <p class="change-pwd-msg" id="change-pwd-msg" role="status"></p>
+          <button type="submit" class="change-pwd-submit" id="btn-change-pwd-submit">Salvar nova senha</button>
+        </form>
+
+        <button type="button" class="account-logout" id="btn-account-logout">
+          <i data-lucide="log-out"></i>
+          <span>Sair da conta</span>
+        </button>
+      </section>
+    `;
+  }
+
+  bindAccountCard() {
+    const toggle = document.getElementById('btn-open-change-pwd');
+    const form = document.getElementById('change-pwd-form');
+    const msg = document.getElementById('change-pwd-msg');
+    const logout = document.getElementById('btn-account-logout');
+    if (logout) logout.addEventListener('click', () => this.handleLogout());
+    if (!toggle || !form) return;
+
+    const setOpen = (open) => {
+      form.hidden = !open;
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      toggle.classList.toggle('open', open);
+      if (open) setTimeout(() => document.getElementById('input-new-pwd')?.focus(), 50);
+    };
+    toggle.addEventListener('click', () => setOpen(form.hidden));
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const p1 = document.getElementById('input-new-pwd').value;
+      const p2 = document.getElementById('input-new-pwd-confirm').value;
+      const btn = document.getElementById('btn-change-pwd-submit');
+      msg.className = 'change-pwd-msg';
+      if (!p1 || p1.length < 6) {
+        msg.textContent = 'A nova senha deve ter no mínimo 6 caracteres.';
+        msg.classList.add('error');
+        return;
+      }
+      if (p1 !== p2) {
+        msg.textContent = 'As senhas não conferem.';
+        msg.classList.add('error');
+        return;
+      }
+      if (!this.supabase) {
+        msg.textContent = 'Serviço indisponível. Tente novamente.';
+        msg.classList.add('error');
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Salvando...';
+      try {
+        const { error } = await this.supabase.auth.updateUser({ password: p1 });
+        if (error) {
+          msg.textContent = /different|same/i.test(error.message)
+            ? 'A nova senha precisa ser diferente da atual.'
+            : (error.message || 'Não foi possível alterar a senha.');
+          msg.classList.add('error');
+        } else {
+          form.reset();
+          msg.textContent = 'Senha alterada com sucesso!';
+          msg.classList.add('success');
+          this.pendingPasswordRecovery = false;
+          this.showToast('Senha alterada com sucesso!', 'check-circle-2');
+        }
+      } catch (err) {
+        msg.textContent = 'Erro inesperado ao alterar a senha.';
+        msg.classList.add('error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Salvar nova senha';
+      }
+    });
+
+    if (this.pendingPasswordRecovery) {
+      setOpen(true);
+      document.getElementById('account-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
   renderNivel() {
     this.dom.content.innerHTML = `
+      ${this.renderAccountCardHtml()}
+
       <div class="section-title">
         <div>
           <h2>Nível de Experiência</h2>
@@ -1508,8 +1652,8 @@ class JardimApp {
           <i data-lucide="info" style="width: 16px; height: 16px;"></i> Sobre o Jardim Perene
         </h4>
         <p>
-          O Jardim Perene é um guia prático e completo de jardinagem e paisagismo direto ao ponto. Ele funciona totalmente sem login, 
-          com favoritos e nível sincronizados com segurança na nuvem para o seu dispositivo, sem nunca se perderem ao atualizar a página.
+          O Jardim Perene é um guia prático e completo de jardinagem e paisagismo direto ao ponto, 
+          com favoritos e nível sincronizados com segurança na nuvem na sua conta, sem nunca se perderem ao atualizar a página.
         </p>
         <p style="margin-top: 8px;">
           • Total: 60 itens completos (15 por categoria) cadastrados.<br>
@@ -1519,6 +1663,8 @@ class JardimApp {
         </p>
       </article>
     `;
+
+    this.bindAccountCard();
 
     document.querySelectorAll('.level-option-card').forEach(card => {
       card.addEventListener('click', () => {
