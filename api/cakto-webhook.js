@@ -297,7 +297,7 @@ module.exports = async function handler(req, res) {
     email: email || null,
     customer_name: name || null,
     amount: data.amount != null ? Number(data.amount) : null,
-    payload: body
+    payload: { ...body, secret: undefined }
   };
 
   try {
@@ -327,6 +327,12 @@ module.exports = async function handler(req, res) {
     await logEvent(c, { ...baseLog, status: 'registrado', detail: null });
     return res.status(200).json({ ok: true, action: 'registrado', event });
   } catch (err) {
+    const msg = String(err && err.message || err);
+    // E-mail do cliente inválido/bloqueado: erro permanente, não adianta a Cakto reenviar
+    if (/^Resend 422/.test(msg)) {
+      await logEvent(c, { ...baseLog, status: 'erro_email', detail: msg.slice(0, 2000) });
+      return res.status(200).json({ ok: false, action: 'acesso_criado_email_invalido' });
+    }
     console.error('[cakto-webhook]', event, email, err);
     await logEvent(c, { ...baseLog, status: 'erro', detail: String(err && err.message || err).slice(0, 2000) });
     // 500 faz a Cakto tentar reenviar o evento
