@@ -68,3 +68,17 @@ O **Jardim Perene** foi concebido para entregar consulta rápida, prática e con
 ## 🚀 Publicação na Vercel
 
 Aplicação estática ultra leve, sem dependências de compilação pesadas, integrada ao GitHub e com deploy contínuo na Vercel.
+
+---
+
+## 💳 Vendas e Acesso (Cakto + Supabase + Resend)
+
+- **Checkout:** https://pay.cakto.com.br/b6xziyd_1400146 (produto "Jardim Perene", R$ 27,00)
+- **Webhook:** `POST /api/cakto-webhook` (todos os eventos da Cakto)
+  - `purchase_approved` → cria a conta no Supabase Auth com a senha padrão e envia o e-mail de acesso (Resend, `envio@infomakerdigital.com.br`)
+  - `refund` / `chargeback` → bloqueia o acesso
+  - Demais eventos → registrados na tabela `cakto_events`
+- **Login:** somente compradores (cadastro público desativado). A troca de senha fica em **Perfil → Minha conta**.
+- **Banco:** Supabase `lsqcwfwccaynowirccly` — esquema em `supabase/schema.sql`
+- **Variáveis na Vercel:** `RESEND_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CAKTO_WEBHOOK_SECRET` (opcionais: `DEFAULT_PASSWORD`, `EMAIL_FROM`, `APP_URL`)
+- **Rastreamento:** pixel e script de UTMs da UTMify no `index.html`
