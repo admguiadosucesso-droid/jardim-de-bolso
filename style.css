@@ -2664,3 +2664,67 @@ svg.lucide, [data-lucide] {
   box-shadow: 0 4px 12px rgba(45, 106, 79, 0.4);
   border-color: #52b788;
 }
+
+/* ==========================================
+   Minha Conta (troca de senha) - aba Perfil
+   ========================================== */
+.account-card {
+  background: var(--bg-card);
+  border: 1px solid var(--borda-suave);
+  border-radius: var(--raio-card);
+  box-shadow: var(--sombra-sm);
+  padding: 16px;
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.account-card-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.account-avatar {
+  width: 46px; height: 46px; flex: 0 0 46px;
+  border-radius: 50%;
+  background: var(--verde-floresta-800);
+  color: var(--verde-folha-100);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 0.95rem;
+}
+.account-info { display: flex; flex-direction: column; min-width: 0; }
+.account-info h3 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--texto-mutado); font-weight: 700; }
+.account-name { font-size: 1rem; font-weight: 700; color: var(--texto-principal); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.account-email { font-size: 0.82rem; color: var(--texto-secundario); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.account-toggle-pwd, .account-logout {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  border-radius: var(--raio-botao); padding: 12px 14px;
+  font-size: 0.9rem; font-weight: 600; cursor: pointer; font-family: inherit;
+  transition: background-color .2s ease, border-color .2s ease;
+}
+.account-toggle-pwd { background: var(--bg-card-subtle); border: 1px solid var(--borda-media); color: var(--texto-principal); }
+.account-toggle-pwd:hover { border-color: var(--verde-folha-500); }
+.account-toggle-pwd svg { width: 18px; height: 18px; color: var(--verde-floresta-600); }
+.account-toggle-pwd .account-chevron { margin-left: auto; transition: transform .2s ease; }
+.account-toggle-pwd.open .account-chevron { transform: rotate(180deg); }
+.account-logout { justify-content: center; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.3); color: #b91c1c; }
+.account-logout svg { width: 16px; height: 16px; }
+.change-pwd-form { display: flex; flex-direction: column; gap: 6px; }
+.change-pwd-form[hidden] { display: none; }
+.change-pwd-form label { font-size: 0.8rem; font-weight: 600; color: var(--texto-secundario); margin-top: 4px; }
+.change-pwd-form input {
+  width: 100%; padding: 12px 14px; border-radius: var(--raio-botao);
+  border: 1px solid var(--borda-media); background: var(--bg-card);
+  color: var(--texto-principal); font-size: 16px; font-family: inherit;
+}
+.change-pwd-form input:focus { outline: 2px solid var(--verde-folha-500); outline-offset: 1px; border-color: transparent; }
+.change-pwd-msg { min-height: 1.1em; font-size: 0.82rem; font-weight: 600; margin: 2px 0; }
+.change-pwd-msg.error { color: #b91c1c; }
+.change-pwd-msg.success { color: var(--verde-floresta-700); }
+.change-pwd-submit {
+  margin-top: 4px; padding: 12px; border: none; border-radius: var(--raio-botao);
+  background: var(--verde-floresta-800); color: #fff; font-weight: 700; font-size: 0.92rem; cursor: pointer; font-family: inherit;
+}
+.change-pwd-submit:disabled { opacity: .6; cursor: wait; }
+@media (prefers-color-scheme: dark) {
+  .account-logout { color: #fca5a5; }
+  .change-pwd-msg.error { color: #fca5a5; }
+  .change-pwd-msg.success { color: var(--verde-folha-400); }
+  .change-pwd-submit { background: var(--verde-folha-500); color: #0b1510; }
+}
